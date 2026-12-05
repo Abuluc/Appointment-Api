@@ -38,7 +38,7 @@ namespace AppointmentApi.Services
             var serviceItem = await _context.ServiceItems.FirstOrDefaultAsync(si => si.Id == request.ServiceItemId && si.IsActive);
             if (serviceItem == null || !serviceItem.IsActive)
             {
-                throw new KeyNotFoundException("Hizmet bulunamadı veya aktif değil.");
+                throw new KeyNotFoundException("Service item not found or inactive.");
             }
             var endTime = request.StartTime.AddMinutes(serviceItem.DurationMinutes);
             var overlappingAppointment = await _context.Appointments

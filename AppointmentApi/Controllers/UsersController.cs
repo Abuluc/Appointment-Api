@@ -37,19 +37,19 @@ namespace AppointmentApi.Controllers
          
                 if (result == "SelfChangeNotAllowed")
                 {
-                    return BadRequest(new { message = "Kendi rolünüzü değiştiremezsiniz." });
+                    return BadRequest(new { message = "You cannot change your own role." });
                 }
                 else if (result == "NotFound")
                 {
-                    return NotFound(new { message = "Kullanıcı bulunamadı." });
+                    return NotFound(new { message = "User not found." });
                 }
                 else if (result == "InvalidRole")
                 {
-                    return BadRequest(new { message = "Geçersiz rol." });
+                    return BadRequest(new { message = "Invalid role." });
                 }
             
 
-            return Ok(new { message = "Kullanıcı rolü başarıyla güncellendi." });
+            return Ok(new { message = "User role updated successfully." });
         }
     }
 }

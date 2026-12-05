@@ -32,7 +32,7 @@ namespace AppointmentApi.Controllers
             var result = await _appointmentService.CreateAsync(userId, request);
             if (result == null)
             {
-                return Conflict(new { message = "Saat dolu." });
+                return Conflict(new { message = "Selected time slot is already booked." });
             }
             return StatusCode(201, result);
         }
@@ -51,17 +51,17 @@ namespace AppointmentApi.Controllers
             var result = await _appointmentService.CancelAsync(id, userId, userRole);
             if (result == "NotFound")
             {
-                return NotFound(new { message = "Randevu bulunamadı." });
+                return NotFound(new { message = "Appointment not found." });
             }
             else if (result == "Forbidden")
             {
-                return StatusCode(403, new { message = "Yetkiniz yok." });
+                return StatusCode(403, new { message = "You are not authorized to cancel this appointment." });
             }
             else if (result == "AlreadyCancelled")
             {
-                return BadRequest(new { message = "Randevu zaten iptal edilmiş." });
+                return BadRequest(new { message = "Appointment is already cancelled." });
             }
-            return Ok(new { message = "Randevu başarıyla iptal edildi." });
+            return Ok(new { message = "Appointment cancelled successfully." });
         }
     }
 }
