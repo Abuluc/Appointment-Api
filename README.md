@@ -22,18 +22,21 @@ Randevu_Api/
 │   ├── Entities/         # Veritabanı tablolarını temsil eden sınıflar
 │   ├── Validators/       # FluentValidation doğrulama kuralları
 │   ├── Data/             # AppDbContext, Fluent API yapılandırmaları ve EF Core Migration dosyaları
-│   └── Middlewares/      # GlobalExceptionMiddleware ile merkezi hata yakalama
-└── AppointmentApi.Tests/ # Randevu çakışma mantığı için xUnit birim testleri
+│   ├── Middlewares/      # GlobalExceptionMiddleware ile merkezi hata yakalama
+│   ├── wwwroot/          # Tek sayfalık minimalist demo web arayüzü
+│   └── Dockerfile        # Çok aşamalı .NET Docker imaj tanımı
+├── AppointmentApi.Tests/ # Randevu çakışma mantığı için xUnit birim testleri
+└── docker-compose.yml    # API ve SQL Server'ı tek komutta ayağa kaldıran Compose dosyası
 ```
 
 ## Öne Çıkan Teknik Özellikler
 
 - **Katmanlı Mimari ve DTO Disiplini:** Entity sınıfları hiçbir zaman doğrudan API yanıtı olarak döndürülmez; `PasswordHash` gibi hassas alanlar gizlenir ve kayıt sırasında rol manipülasyonu (Over-posting) engellenir.
 - **Zaman Aralığı Çakışma Kontrolü (`409 Conflict`):** Seçilen hizmetin `DurationMinutes` değerine göre bitiş saati (`EndTime`) otomatik hesaplanır; iptal edilmemiş (`Status != Cancelled`) ve zaman aralığı kesişen bir randevu varsa `409 Conflict` döndürülür.
-- **Rol Bazlı Yetkilendirme ve Soft Delete:** `Customer` ve `Admin` rolleri desteklenir. Hizmet ekleme ve silme işlemleri yalnızca `Admin` rolüne açıktır; hizmet silme işlemi veritabanından fiziksel silmek yerine `IsActive = false` ile Soft Delete olarak uygulanır.
+- **Rol Bazlı Yetkilendirme ve Soft Delete:** `Customer` ve `Admin` rolleri desteklenir. Hizmet ekleme/silme ve kullanıcı rol yönetimi yalnızca `Admin` rolüne açıktır (`GET /api/users`, `PATCH /api/users/{id}/role` — Admin kendi rolünü düşüremez). Hizmet silme işlemi veritabanından fiziksel silmek yerine `IsActive = false` ile Soft Delete olarak uygulanır.
 - **Sayfalama ve Filtreleme:** Kullanıcı randevuları `Skip` / `Take` ile veritabanı seviyesinde sayfalanır ve `status` (`Pending`, `Confirmed`, `Cancelled`) parametresiyle filtrelenebilir.
 - **Merkezi Hata Yönetimi:** `GlobalExceptionMiddleware` beklenmedik hataları yakalayarak standart JSON hata formatında döner ve üretim (`Production`) ortamında Stack Trace bilgisini gizler.
-- **Dahili Web Arayüzü:** `wwwroot/index.html` üzerinden tek sayfalık yerleşik bir kullanıcı arayüzü sunulur (`/` adresinde arayüz, `/swagger` adresinde Swagger dokümantasyonu çalışır).
+- **Dahili Web Arayüzü:** `wwwroot/index.html` üzerinden tek sayfalık yerleşik bir demo arayüzü sunulur (`/` adresinde arayüz, `/swagger` adresinde Swagger dokümantasyonu çalışır). *Not: Projenin tüm ASP.NET Core backend kodu sıfırdan elle yazılmış olup, ön yüz yalnızca API'yi test ve sunum amacıyla vibe coding ile hazırlanmıştır.*
 
 ## API Endpoint Tablosu
 
@@ -47,6 +50,8 @@ Randevu_Api/
 | `POST` | `/api/appointments` | Giriş Yapmış (`Customer`/`Admin`) | Token'dan kullanıcı kimliğiyle çakışma kontrollü randevu oluşturur (`201 Created` / `409 Conflict` / `400 Bad Request`) |
 | `GET` | `/api/appointments/my` | Giriş Yapmış | Kullanıcının randevularını sayfalama (`page`, `pageSize`) ve `status` filtresiyle listeler (`200 OK`) |
 | `PATCH` | `/api/appointments/{id}/cancel` | Randevu Sahibi veya `Admin` | Randevuyu iptal eder (`200 OK` / `403 Forbidden` / `404 Not Found`) |
+| `GET` | `/api/users` | `Admin` | Tüm kullanıcıları listeler (`200 OK`) |
+| `PATCH` | `/api/users/{id}/role` | `Admin` | Kullanıcının rolünü (`Customer` / `Admin`) günceller (`200 OK` / `400 Bad Request` / `404 Not Found`) |
 
 ## Kurulum ve Çalıştırma
 
