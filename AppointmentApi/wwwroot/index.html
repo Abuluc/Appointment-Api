@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Randevu Sistemi</title>
+  <style>
+    :root { color-scheme: light dark; --accent: #2563eb; --danger: #dc2626; --border: #8884; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; max-width: 960px; margin-inline: auto; line-height: 1.5; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; border-bottom: 1px solid var(--border); padding-bottom: .75rem; margin-bottom: 1rem; }
+    h1 { font-size: 1.4rem; margin: 0; }
+    section { border: 1px solid var(--border); border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+    h2 { font-size: 1.1rem; margin-top: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    form { display: grid; gap: .5rem; }
+    label { display: grid; gap: .2rem; font-size: .9rem; }
+    input, select, button { font: inherit; padding: .5rem .6rem; border-radius: 6px; border: 1px solid var(--border); }
+    button { background: var(--accent); color: #fff; border: none; cursor: pointer; }
+    button.danger { background: var(--danger); }
+    button.link { background: none; color: var(--accent); text-decoration: underline; padding: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    th, td { text-align: left; padding: .45rem; border-bottom: 1px solid var(--border); }
+    .msg { padding: .6rem .8rem; border-radius: 6px; margin-bottom: 1rem; }
+    .msg.ok { background: #16a34a22; border: 1px solid #16a34a; }
+    .msg.err { background: #dc262622; border: 1px solid var(--danger); }
+    .row { display: flex; gap: .5rem; align-items: end; flex-wrap: wrap; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📅 Randevu Sistemi</h1>
+    <div id="userBox" hidden>
+      <span id="userInfo"></span>
+      <button class="link" id="logoutBtn" type="button">Çıkış yap</button>
+    </div>
+  </header>
+
+  <div id="message" class="msg" role="status" aria-live="polite" hidden></div>
+
+  <!-- Giriş / Kayıt -->
+  <div id="authArea" class="grid">
+    <section>
+      <h2>Giriş Yap</h2>
+      <form id="loginForm">
+        <label>E-posta <input type="email" name="email" autocomplete="email" required></label>
+        <label>Şifre <input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit">Giriş Yap</button>
+      </form>
+    </section>
+    <section>
+      <h2>Kayıt Ol</h2>
+      <form id="registerForm">
+        <label>Ad Soyad <input type="text" name="fullName" autocomplete="name" required></label>
+        <label>E-posta <input type="email" name="email" autocomplete="email" required></label>
+        <label>Şifre <input type="password" name="password" autocomplete="new-password" minlength="6" required></label>
+        <button type="submit">Kayıt Ol</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- Hizmetler (herkese açık) -->
+  <section>
+    <h2>Hizmetler</h2>
+    <table>
+      <thead><tr><th>Hizmet</th><th>Süre</th><th>Fiyat</th><th id="adminCol" hidden>İşlem</th></tr></thead>
+      <tbody id="servicesBody"></tbody>
+    </table>
+  </section>
+
+  <!-- Giriş yapmış kullanıcı alanı -->
+  <div id="appArea" hidden>
+    <section>
+      <h2>Randevu Al</h2>
+      <form id="appointmentForm" class="row">
+        <label>Hizmet <select name="serviceItemId" id="serviceSelect" required></select></label>
+        <label>Tarih &amp; Saat <input type="datetime-local" name="startTime" required></label>
+        <button type="submit">Randevu Oluştur</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Randevularım</h2>
+      <div class="row" style="margin-bottom:.75rem">
+        <label>Durum
+          <select id="statusFilter">
+            <option value="">Tümü</option>
+            <option value="Pending">Bekliyor</option>
+            <option value="Confirmed">Onaylandı</option>
+            <option value="Cancelled">İptal</option>
+          </select>
+        </label>
+        <button type="button" id="prevPage">‹ Önceki</button>
+        <span id="pageInfo">Sayfa 1</span>
+        <button type="button" id="nextPage">Sonraki ›</button>
+      </div>
+      <table>
+        <thead><tr><th>Hizmet</th><th>Başlangıç</th><th>Bitiş</th><th>Durum</th><th></th></tr></thead>
+        <tbody id="appointmentsBody"></tbody>
+      </table>
+    </section>
+
+    <!-- Sadece Admin -->
+    <section id="adminArea" hidden>
+      <h2>Yeni Hizmet Ekle (Admin)</h2>
+      <form id="serviceForm" class="row">
+        <label>Ad <input type="text" name="name" minlength="2" maxlength="100" required></label>
+        <label>Süre (dk) <input type="number" name="durationMinutes" min="15" max="480" value="30" required></label>
+        <label>Fiyat (₺) <input type="number" name="price" min="0.01" step="0.01" required></label>
+        <button type="submit">Ekle</button>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem("token"),
+      user: JSON.parse(localStorage.getItem("user") || "null"),
+      page: 1,
+      pageSize: 10
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const statusText = { Pending: "Bekliyor", Confirmed: "Onaylandı", Cancelled: "İptal" };
+    const fmtDate = (iso) => new Date(iso.endsWith("Z") ? iso : iso + "Z").toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" });
+
+    function showMessage(text, ok = true) {
+      const box = $("message");
+      box.textContent = text;
+      box.className = "msg " + (ok ? "ok" : "err");
+      box.hidden = false;
+      clearTimeout(showMessage.t);
+      showMessage.t = setTimeout(() => (box.hidden = true), 4000);
+    }
+
+    async function api(path, { method = "GET", body } = {}) {
+      const headers = { "Content-Type": "application/json" };
+      if (state.token) headers.Authorization = "Bearer " + state.token;
+      const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+      let data = null;
+      const text = await res.text();
+      if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+      if (!res.ok) {
+        if (res.status === 401 && state.token) logout();
+        const msg = Array.isArray(data) ? data.join(" ")
+          : data?.message || data?.title || (res.status === 403 ? "Bu işlem için yetkiniz yok." : `Hata (${res.status})`);
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function cell(text) { const td = document.createElement("td"); td.textContent = text; return td; }
+
+    // ---------- Oturum ----------
+    function saveSession(auth) {
+      state.token = auth.token;
+      state.user = { fullName: auth.fullName, email: auth.email, role: auth.role };
+      localStorage.setItem("token", state.token);
+      localStorage.setItem("user", JSON.stringify(state.user));
+      render();
+    }
+
+    function logout() {
+      state.token = null; state.user = null;
+      localStorage.removeItem("token"); localStorage.removeItem("user");
+      render();
+    }
+
+    function render() {
+      const loggedIn = !!state.token;
+      const isAdmin = state.user?.role === "Admin";
+      $("authArea").hidden = loggedIn;
+      $("appArea").hidden = !loggedIn;
+      $("userBox").hidden = !loggedIn;
+      $("adminArea").hidden = !isAdmin;
+      $("adminCol").hidden = !isAdmin;
+      $("userInfo").textContent = loggedIn ? `${state.user.fullName} (${state.user.role})` : "";
+      loadServices();
+      if (loggedIn) loadAppointments();
+    }
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      try {
+        saveSession(await api("/api/auth/login", { method: "POST", body: { email: f.get("email"), password: f.get("password") } }));
+        showMessage("Giriş başarılı. Hoş geldin!");
+        e.target.reset();
+      } catch (err) { showMessage(err.message, false); }
+    });
+
+    $("registerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      try {
+        saveSession(await api("/api/auth/register", { method: "POST", body: { fullName: f.get("fullName"), email: f.get("email"), password: f.get("password") } }));
+        showMessage("Kayıt başarılı!");
+        e.target.reset();
+      } catch (err) { showMessage(err.message, false); }
+    });
+
+    $("logoutBtn").addEventListener("click", logout);
+
+    // ---------- Hizmetler ----------
+    async function loadServices() {
+      try {
+        const services = await api("/api/services");
+        const body = $("servicesBody"), select = $("serviceSelect");
+        body.replaceChildren(); select.replaceChildren();
+        const isAdmin = state.user?.role === "Admin";
+
+        if (!services.length) {
+          const tr = document.createElement("tr"); tr.append(cell("Henüz aktif hizmet yok.")); body.append(tr);
+        }
+
+        for (const s of services) {
+          const tr = document.createElement("tr");
+          tr.append(cell(s.name), cell(`${s.durationMinutes} dk`), cell(`${Number(s.price).toLocaleString("tr-TR")} ₺`));
+          if (isAdmin) {
+            const td = document.createElement("td");
+            const btn = document.createElement("button");
+            btn.className = "danger"; btn.type = "button"; btn.textContent = "Sil";
+            btn.onclick = () => deleteService(s.id, s.name);
+            td.append(btn); tr.append(td);
+          }
+          body.append(tr);
+          select.append(new Option(`${s.name} (${s.durationMinutes} dk)`, s.id));
+        }
+      } catch (err) { showMessage(err.message, false); }
+    }
+
+    async function deleteService(id, name) {
+      if (!confirm(`"${name}" hizmeti pasife alınsın mı?`)) return;
+      try {
+        await api(`/api/services/${id}`, { method: "DELETE" });
+        showMessage("Hizmet silindi.");
+        loadServices();
+      } catch (err) { showMessage(err.message, false); }
+    }
+
+    $("serviceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      try {
+        await api("/api/services", { method: "POST", body: { name: f.get("name"), durationMinutes: Number(f.get("durationMinutes")), price: Number(f.get("price")) } });
+        showMessage("Hizmet eklendi.");
+        e.target.reset();
+        loadServices();
+      } catch (err) { showMessage(err.message, false); }
+    });
+
+    // ---------- Randevular ----------
+    $("appointmentForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      try {
+        await api("/api/appointments", {
+          method: "POST",
+          body: { serviceItemId: Number(f.get("serviceItemId")), startTime: new Date(f.get("startTime")).toISOString() }
+        });
+        showMessage("Randevu oluşturuldu!");
+        e.target.reset();
+        state.page = 1;
+        loadAppointments();
+      } catch (err) { showMessage(err.message, false); }
+    });
+
+    async function loadAppointments() {
+      const status = $("statusFilter").value;
+      const qs = new URLSearchParams({ page: state.page, pageSize: state.pageSize });
+      if (status) qs.set("status", status);
+      try {
+        const list = await api(`/api/appointments/my?${qs}`);
+        const body = $("appointmentsBody");
+        body.replaceChildren();
+        if (!list.length) {
+          const tr = document.createElement("tr"); tr.append(cell("Randevu bulunamadı.")); body.append(tr);
+        }
+        for (const a of list) {
+          const tr = document.createElement("tr");
+          tr.append(cell(a.serviceName ?? "-"), cell(fmtDate(a.startTime)), cell(fmtDate(a.endTime)), cell(statusText[a.status] ?? a.status));
+          const td = document.createElement("td");
+          if (a.status !== "Cancelled") {
+            const btn = document.createElement("button");
+            btn.className = "danger"; btn.type = "button"; btn.textContent = "İptal Et";
+            btn.onclick = () => cancelAppointment(a.id);
+            td.append(btn);
+          }
+          tr.append(td);
+          body.append(tr);
+        }
+        $("pageInfo").textContent = `Sayfa ${state.page}`;
+        $("prevPage").disabled = state.page <= 1;
+        $("nextPage").disabled = list.length < state.pageSize;
+      } catch (err) { showMessage(err.message, false); }
+    }
+
+    async function cancelAppointment(id) {
+      if (!confirm("Bu randevuyu iptal etmek istediğine emin misin?")) return;
+      try {
+        await api(`/api/appointments/${id}/cancel`, { method: "PATCH" });
+        showMessage("Randevu iptal edildi.");
+        loadAppointments();
+      } catch (err) { showMessage(err.message, false); }
+    }
+
+    $("statusFilter").addEventListener("change", () => { state.page = 1; loadAppointments(); });
+    $("prevPage").addEventListener("click", () => { if (state.page > 1) { state.page--; loadAppointments(); } });
+    $("nextPage").addEventListener("click", () => { state.page++; loadAppointments(); });
+
+    render();
+  </script>
+</body>
+</html>
