@@ -22,8 +22,24 @@
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An unhandled exception occurred.");
-                context.Response.StatusCode = 500;
-                await context.Response.WriteAsJsonAsync(new { message = "An error occurred while processing your request." });
+                string message;
+                if(ex is KeyNotFoundException)
+                {
+                    context.Response.StatusCode = 404;
+                    message = "Resource not found.";
+                }
+                else if(ex is ArgumentException)
+                {
+                    context.Response.StatusCode = 400;
+                    message = ex.Message;
+                }
+
+                else
+                {
+                    context.Response.StatusCode = 500;
+                    message = _env.IsDevelopment() ? ex.Message : "An error occurred while processing your request."    ;
+                }
+                await context.Response.WriteAsJsonAsync(new { message });
             }
         }
     }

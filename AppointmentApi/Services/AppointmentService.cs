@@ -38,7 +38,7 @@ namespace AppointmentApi.Services
             var serviceItem = await _context.ServiceItems.FirstOrDefaultAsync(si => si.Id == request.ServiceItemId && si.IsActive);
             if (serviceItem == null || !serviceItem.IsActive)
             {
-                throw new ArgumentException("Hizmet bulunamadı veya aktif değil.");
+                throw new KeyNotFoundException("Hizmet bulunamadı veya aktif değil.");
             }
             var endTime = request.StartTime.AddMinutes(serviceItem.DurationMinutes);
             var overlappingAppointment = await _context.Appointments
@@ -74,6 +74,8 @@ namespace AppointmentApi.Services
 
         public async Task<List<AppointmentResponseDto>> GetMyAppointmentsAsync(int userId, string? status, int page, int pageSize)
         {
+            page = Math.Max(1, page);
+            pageSize = Math.Clamp(pageSize, 1, 50);
             var query = _context.Appointments.AsNoTracking()
                 .Where(a => a.UserId == userId);
             if (!string.IsNullOrWhiteSpace(status))

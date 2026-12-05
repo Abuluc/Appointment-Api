@@ -20,8 +20,9 @@ namespace AppointmentApi.Services
 
         public async Task<AuthResponseDto?> RegisterAsync(RegisterRequestDto registerRequest)
         {
+            var normalizedEmail = registerRequest.Email.Trim().ToLowerInvariant();
             // Check if the email already exists
-            var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email == registerRequest.Email.ToLower());
+            var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail);
             if (existingUser != null)
             {
                 return null; // Email already exists
@@ -30,7 +31,7 @@ namespace AppointmentApi.Services
             var newUser = new User
             {
                 FullName = registerRequest.FullName,
-                Email = registerRequest.Email.Trim().ToLower(),
+                Email = normalizedEmail,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(registerRequest.Password),
                 Role = "Customer" // Default role
             };
@@ -41,15 +42,16 @@ namespace AppointmentApi.Services
             return new AuthResponseDto
             {
                 Token = token,
-                Email = newUser.Email.Trim().ToLower(),
+                Email = newUser.Email,
                 FullName = newUser.FullName,
                 Role = newUser.Role
             };
         }
         public async Task<AuthResponseDto?> LoginAsync(LoginRequestDto loginRequest)
         {
+            var normalizedEmail = loginRequest.Email.Trim().ToLowerInvariant();
             // Check if the user exists
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == loginRequest.Email.ToLower());
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail);
             if (user == null || !BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.PasswordHash))
             {
                 return null; // Invalid email or password
