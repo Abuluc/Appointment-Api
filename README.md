@@ -89,7 +89,7 @@ dotnet run
 
 ### 3. Docker ile Çalıştırma
 
-Proje kök dizininde Docker Compose kullanarak API ve SQL Server'ı tek komutta ayağa kaldırabilirsiniz:
+Proje kök dizininde Docker Compose kullanarak API ve SQL Server'ı tek komutta ayağa kaldırabilirsiniz (veritabanı ve tablolar uygulama başlangıcında EF Core migration'ları ile otomatik oluşturulur):
 
 ```powershell
 docker compose up --build
